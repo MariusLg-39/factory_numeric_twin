@@ -78,6 +78,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'editor',
+          name: 'editor',
+          // Chargé à la demande : three.js n'est téléchargé que pour l'éditeur
+          component: () => import('@/components/FactoryEditorComponent/FactoryEditorComponent.vue'),
+          meta: {
+            title: 'Éditeur 3D',
+            subtitle: 'Jumeau numérique de l\'usine'
+          }
+        },
+        {
           path: 'users',
           name: 'users',
           component: UserComponent,

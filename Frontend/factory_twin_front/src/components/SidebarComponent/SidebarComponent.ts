@@ -20,6 +20,7 @@ const allNavItems: SidebarNavItem[] = [
 { key: 'products', label: 'Produits', icon: 'pi pi-box', routeName: 'products' },
 { key: 'catalog', label: 'Catalogue', icon: 'pi pi-book', routeName: 'catalog' },
 { key: 'machines', label: 'Machines', icon: 'pi pi-cog', routeName: 'machines' },
+{ key: 'editor', label: 'Éditeur 3D', icon: 'pi pi-th-large', routeName: 'editor' },
 { key: 'users', label: 'Utilisateurs', icon: 'pi pi-users', routeName: 'users' }
 ]
 
