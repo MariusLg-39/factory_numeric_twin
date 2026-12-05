@@ -47,7 +47,7 @@ const router = createRouter({
           component: ProductionLineComponent,
           meta: {
             title: 'Lignes de production',
-            subtitle: 'Gérez vos lignes'
+            subtitle: 'Les lignes de l\'usine'
           }
         },
         {
