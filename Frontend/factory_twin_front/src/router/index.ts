@@ -74,7 +74,7 @@ const router = createRouter({
           component: MachineComponent,
           meta: {
             title: 'Machines',
-            subtitle: 'Gérez vos machines'
+            subtitle: 'Les machines de l\'usine'
           }
         },
         {
