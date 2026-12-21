@@ -1,176 +1,127 @@
 <template>
-  <div>
-    <h1>Gestion des utilisateurs</h1>
+  <div class="users-page">
+    <PrimeMessage v-if="errorMessage" severity="error" :closable="false">{{ errorMessage }}</PrimeMessage>
+    <PrimeMessage v-if="successMessage" severity="success" :closable="false">{{ successMessage }}</PrimeMessage>
 
-    <p v-if="loading">Chargement des utilisateurs...</p>
-    <p v-if="errorMessage" style="color: red">
-      {{ errorMessage }}
-    </p>
-    <p v-if="successMessage" style="color: green">
-      {{ successMessage }}
-    </p>
+    <!-- Identifiants de première connexion à transmettre -->
+    <section v-if="lastCreated" class="credentials">
+      <div>
+        <span class="kicker">Identifiants de première connexion</span>
+        <p>
+          À transmettre à <strong>{{ lastCreated.name }}</strong>. Le mot de passe est provisoire : il devra être
+          changé à la première connexion. Il ne sera plus affiché.
+        </p>
+      </div>
+      <dl>
+        <dt>Identifiant</dt>
+        <dd class="num">{{ lastCreated.email }}</dd>
+        <dt>Mot de passe</dt>
+        <dd class="num">{{ lastCreated.password }}</dd>
+      </dl>
+      <div class="credentials-actions">
+        <PrimeButton label="Copier" icon="pi pi-copy" size="small" outlined @click="copyCredentials" />
+        <PrimeButton label="Masquer" size="small" text severity="secondary" @click="lastCreated = null" />
+      </div>
+    </section>
 
-    <!-- Formulaire d'ajout -->
-    <section>
-      <h2>Ajouter un utilisateur</h2>
-
-      <form @submit.prevent="addUser">
-        <div>
-          <label for="firstName">Prénom :</label>
-          <input
-            id="firstName"
-            v-model="newUser.firstName"
-            type="text"
-            required
-            maxlength="100"
-          />
-        </div>
-
-        <div>
-          <label for="lastName">Nom :</label>
-          <input
-            id="lastName"
-            v-model="newUser.lastName"
-            type="text"
-            required
-            maxlength="100"
-          />
-        </div>
-
-        <div>
-          <label for="email">Email :</label>
-          <input
-            id="email"
-            v-model="newUser.email"
-            type="email"
-            required
-          />
-        </div>
-
-        <div>
-          <label for="userName">Nom d'utilisateur :</label>
-          <input
-            id="userName"
-            v-model="newUser.userName"
-            type="text"
-            required
-            minlength="3"
-            maxlength="100"
-          />
-        </div>
-
-        <div>
-          <label for="password">Mot de passe :</label>
-          <input
-            id="password"
-            v-model="newUser.password"
-            type="password"
-            required
-            minlength="12"
-          />
-        </div>
-
-        <div>
-          <label>
-            <input
-              v-model="newUser.isAdmin"
-              type="checkbox"
-            />
+    <div class="layout">
+      <!-- Formulaire d'ajout -->
+      <section class="panel">
+        <header class="panel-head"><span class="kicker">Nouvel utilisateur</span></header>
+        <form class="user-form" @submit.prevent="addUser">
+          <div class="row">
+            <label class="field">
+              <span>Prénom</span>
+              <PrimeInputText v-model="newUser.firstName" required maxlength="100" size="small" fluid />
+            </label>
+            <label class="field">
+              <span>Nom</span>
+              <PrimeInputText v-model="newUser.lastName" required maxlength="100" size="small" fluid />
+            </label>
+          </div>
+          <label class="field">
+            <span>E-mail (identifiant)</span>
+            <PrimeInputText v-model="newUser.email" type="email" required size="small" fluid />
+          </label>
+          <label class="field">
+            <span>Nom d'utilisateur</span>
+            <PrimeInputText v-model="newUser.userName" required minlength="3" maxlength="100" size="small" fluid />
+          </label>
+          <label class="field">
+            <span>Mot de passe provisoire</span>
+            <div class="password-row">
+              <PrimeInputText v-model="newUser.password" required minlength="12" size="small" class="num" fluid />
+              <PrimeButton
+                icon="pi pi-refresh"
+                size="small"
+                outlined
+                severity="secondary"
+                aria-label="Générer un mot de passe"
+                v-tooltip.top="'Générer'"
+                @click="newUser.password = generatePassword()"
+              />
+            </div>
+            <small>12 caractères min., majuscule, minuscule, chiffre et symbole. À changer à la première connexion.</small>
+          </label>
+          <label class="check">
+            <input v-model="newUser.isAdmin" type="checkbox" />
             Administrateur
           </label>
-        </div>
+          <PrimeButton type="submit" label="Créer le compte" :loading="submitting" size="small" />
+        </form>
+      </section>
 
-        <button type="submit" :disabled="submitting">
-          {{ submitting ? 'Ajout en cours...' : 'Ajouter' }}
-        </button>
-      </form>
-    </section>
-
-    <hr />
-
-    <!-- Utilisateurs classiques -->
-    <section>
-      <h2>Utilisateurs classiques ({{ regularUsers.length }})</h2>
-
-      <p v-if="regularUsers.length === 0">
-        Aucun utilisateur classique.
-      </p>
-
-      <table v-else border="1" cellpadding="8">
-        <thead>
-          <tr>
-            <th>Prénom</th>
-            <th>Nom</th>
-            <th>Email</th>
-            <th>Nom d'utilisateur</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr v-for="user in regularUsers" :key="user.id">
-            <td>{{ user.firstName }}</td>
-            <td>{{ user.lastName }}</td>
-            <td>{{ user.email }}</td>
-            <td>{{ user.userName }}</td>
-            <td>
-              <button
-                type="button"
-                @click="deleteUser(user.id)"
-                :disabled="deletingId === user.id"
-              >
-                {{ deletingId === user.id ? 'Suppression...' : 'Supprimer' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <hr />
-
-    <!-- Administrateurs -->
-    <section>
-      <h2>Administrateurs ({{ adminUsers.length }})</h2>
-
-      <p v-if="adminUsers.length === 0">
-        Aucun administrateur.
-      </p>
-
-      <table v-else border="1" cellpadding="8">
-        <thead>
-          <tr>
-            <th>Prénom</th>
-            <th>Nom</th>
-            <th>Email</th>
-            <th>Nom d'utilisateur</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          <tr v-for="user in adminUsers" :key="user.id">
-            <td>{{ user.firstName }}</td>
-            <td>{{ user.lastName }}</td>
-            <td>{{ user.email }}</td>
-            <td>{{ user.userName }}</td>
-            <td>
-              <button
-                type="button"
-                @click="deleteUser(user.id)"
-                :disabled="deletingId === user.id"
-              >
-                {{ deletingId === user.id ? 'Suppression...' : 'Supprimer' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <button type="button" @click="loadUsers" :disabled="loading">
-      Actualiser la liste
-    </button>
+      <!-- Liste -->
+      <section class="panel">
+        <header class="panel-head">
+          <span class="kicker">Comptes ({{ users.length }})</span>
+          <PrimeButton
+            icon="pi pi-refresh"
+            text
+            size="small"
+            severity="secondary"
+            aria-label="Actualiser"
+            :loading="loading"
+            @click="loadUsers"
+          />
+        </header>
+        <p v-if="!loading && users.length === 0" class="empty">Aucun utilisateur.</p>
+        <table v-else class="grid-table">
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>E-mail</th>
+              <th>Utilisateur</th>
+              <th>Rôle</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="user in [...adminUsers, ...regularUsers]" :key="user.id">
+              <td>{{ user.firstName }} {{ user.lastName }}</td>
+              <td class="num">{{ user.email }}</td>
+              <td>{{ user.userName }}</td>
+              <td>
+                <span class="role" :class="{ admin: user.roles?.includes('Admin') }">
+                  {{ user.roles?.includes('Admin') ? 'Admin' : 'Opérateur' }}
+                </span>
+              </td>
+              <td class="right">
+                <PrimeButton
+                  icon="pi pi-trash"
+                  text
+                  size="small"
+                  severity="danger"
+                  aria-label="Supprimer"
+                  :loading="deletingId === user.id"
+                  @click="deleteUser(user.id)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -204,6 +155,33 @@ const submitting = ref(false)
 const deletingId = ref<string | null>(null)
 const errorMessage = ref('')
 const successMessage = ref('')
+// Identifiants du dernier compte créé (affichés une seule fois, pour être transmis)
+const lastCreated = ref<{ name: string; email: string; password: string } | null>(null)
+
+// Mot de passe provisoire conforme à la politique du serveur
+function generatePassword(): string {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!#$%&*+-=?@']
+  const all = sets.join('')
+  const random = (max: number) => crypto.getRandomValues(new Uint32Array(1))[0]! % max
+  const chars = sets.map((set) => set[random(set.length)]!)
+  while (chars.length < 16) chars.push(all[random(all.length)]!)
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = random(i + 1)
+    ;[chars[i], chars[j]] = [chars[j]!, chars[i]!]
+  }
+  return chars.join('')
+}
+
+async function copyCredentials() {
+  if (!lastCreated.value) return
+  const { email, password } = lastCreated.value
+  try {
+    await navigator.clipboard.writeText(`Identifiant : ${email}\nMot de passe provisoire : ${password}`)
+    successMessage.value = 'Identifiants copiés.'
+  } catch {
+    errorMessage.value = 'Copie impossible : sélectionne le texte manuellement.'
+  }
+}
 
 const newUser = reactive<CreateUserRequest>({
   firstName: '',
@@ -281,7 +259,12 @@ async function addUser() {
   try {
     await api.post('/users', { ...newUser })
 
-    successMessage.value = 'Utilisateur ajouté avec succès.'
+    lastCreated.value = {
+      name: `${newUser.firstName} ${newUser.lastName}`.trim(),
+      email: newUser.email,
+      password: newUser.password,
+    }
+    successMessage.value = 'Utilisateur ajouté.'
 
     newUser.firstName = ''
     newUser.lastName = ''
@@ -321,3 +304,5 @@ async function deleteUser(id: string) {
 
 onMounted(loadUsers)
 </script>
+
+<style scoped src="./UserComponent.css" />

@@ -31,7 +31,9 @@ export function buildRobotArm(): BuiltModel {
   const m = createMaterials()
 
   const root = group('BrasRobot')
-  const meta: RigMeta = { kind: 'robot-arm', version: 1, clip: ROBOT_CLIP }
+  // v2 : l'éditeur pilote les axes par cinématique inverse (robotKinematics.ts).
+  // Le clip « Travail » reste dans le fichier pour les visionneuses glTF externes.
+  const meta: RigMeta = { kind: 'robot-arm', version: 2, clip: ROBOT_CLIP }
   root.userData[RIG_KEY] = meta
 
   // ---------------- Base fixe ----------------

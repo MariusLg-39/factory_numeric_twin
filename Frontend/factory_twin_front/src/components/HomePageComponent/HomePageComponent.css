@@ -1,214 +1,222 @@
-/* ========================================
-   DASHBOARD
-======================================== */
-
 .dashboard {
-  padding: 2.5rem;
-}
-
-.welcome-section {
-  margin-bottom: 2rem;
-}
-
-.welcome-label {
-  display: inline-block;
-
-  margin-bottom: 0.5rem;
-
-  color: #2563eb;
-
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.welcome-section h2 {
-  margin: 0;
-
-  font-size: 2rem;
-  font-weight: 700;
-
-  color: #0f172a;
-}
-
-.welcome-section p {
-  margin: 0.5rem 0 0;
-
-  color: #64748b;
-}
-
-/* ========================================
-   STATS
-======================================== */
-
-.stats-grid {
-  display: grid;
-
-  grid-template-columns: repeat(4, 1fr);
-
-  gap: 1.25rem;
-
-  margin-bottom: 1.5rem;
-}
-
-.stat-card {
-  border: 1px solid #e2e8f0 !important;
-
-  border-radius: 14px !important;
-
-  box-shadow:
-    0 4px 12px rgba(15, 23, 42, 0.04) !important;
-}
-
-.stat-content {
-  display: flex;
-  align-items: center;
-
-  gap: 1rem;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border-radius: 12px;
-
-  font-size: 1.2rem;
-}
-
-.stat-icon.lines {
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.stat-icon.products {
-  background: #f0fdf4;
-  color: #16a34a;
-}
-
-.stat-icon.machines {
-  background: #fff7ed;
-  color: #ea580c;
-}
-
-.stat-icon.users {
-  background: #faf5ff;
-  color: #9333ea;
-}
-
-.stat-label {
-  display: block;
-
-  margin-bottom: 0.25rem;
-
-  color: #64748b;
-  font-size: 0.8rem;
-}
-
-.stat-value {
-  display: block;
-
-  font-size: 1.5rem;
-
-  color: #0f172a;
-}
-
-/* ========================================
-   CONTENT CARD
-======================================== */
-
-.content-card {
-  min-height: 350px;
-
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 16px !important;
-
-  box-shadow:
-    0 8px 25px rgba(15, 23, 42, 0.05) !important;
-}
-
-.empty-state {
-  min-height: 220px;
-
+  padding: 1.5rem 2rem 2.5rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  text-align: center;
+  gap: 1.25rem;
 }
 
-.empty-icon {
-  width: 64px;
-  height: 64px;
+.greeting {
+  margin: 0;
+  color: var(--muted);
+}
 
+.greeting strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- Indicateurs : bande de cellules ---------- */
+
+.kpis {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.kpi {
+  padding: 0.8rem 1rem 0.9rem;
+  border-left: 1px solid var(--line);
+}
+
+.kpi:first-child {
+  border-left: 0;
+}
+
+.kpi dd {
+  margin: 0.35rem 0 0;
+  font-size: 1.9rem;
+  line-height: 1;
+  font-weight: 500;
+}
+
+.kpi.ok dd {
+  color: var(--ok);
+}
+
+.kpi.warn dd {
+  color: var(--warn);
+}
+
+.kpi.danger dd {
+  color: var(--danger);
+}
+
+/* ---------- Panneaux ---------- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.panel-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-
-  margin-bottom: 1rem;
-
-  border-radius: 16px;
-
-  background: #eff6ff;
-  color: #2563eb;
-
-  font-size: 1.5rem;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.empty-state h3 {
-  margin: 0 0 0.5rem;
-
-  color: #334155;
+.text-link {
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.empty-state p {
+.text-link:hover {
+  text-decoration-color: var(--accent);
+}
+
+.empty {
   margin: 0;
-
-  color: #94a3b8;
+  padding: 1.25rem 1rem;
+  color: var(--muted);
 }
 
-/* ========================================
-   CARD OVERRIDES
-======================================== */
+/* ---------- Tableau des lignes ---------- */
 
-.stat-card,
-.content-card {
-  background: #ffffff !important;
-  color: #1e293b !important;
+.grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
 }
 
-.stat-card :deep(.p-card-body),
-.content-card :deep(.p-card-body) {
-  background: #ffffff !important;
+.grid-table th {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
 }
 
-/* ========================================
-   RESPONSIVE
-======================================== */
+.grid-table td {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.grid-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.grid-table strong {
+  font-weight: 500;
+}
+
+.right {
+  text-align: right !important;
+}
+
+.zero {
+  color: var(--faint);
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 0.45rem;
+  vertical-align: middle;
+  background: var(--faint);
+}
+
+.dot.Running {
+  background: var(--ok);
+}
+
+.dot.Maintenance {
+  background: var(--warn);
+}
+
+.dot.Error {
+  background: var(--danger);
+}
+
+.zero .dot {
+  background: var(--line-strong);
+}
+
+/* ---------- Étapes du procédé ---------- */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  gap: 0.5rem;
+  padding: 0.42rem 1rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.steps li:last-child {
+  border-bottom: 0;
+}
+
+.steps .step,
+.steps .placed {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.steps li.missing .step-label {
+  color: var(--faint);
+}
 
 @media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kpi:nth-child(4) {
+    border-left: 0;
+  }
+
+  .kpi:nth-child(n + 4) {
+    border-top: 1px solid var(--line);
+  }
+
+  .columns {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 768px) {
   .dashboard {
-    padding: 1.5rem;
-  }
-}
-
-@media (max-width: 600px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .welcome-section h2 {
-    font-size: 1.6rem;
+    padding: 1rem;
   }
 }

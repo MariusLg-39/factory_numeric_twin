@@ -154,6 +154,28 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 
 app.UseAuthentication();
+
+// Mot de passe provisoire (première connexion) : tant qu'il n'est pas changé,
+// seules les routes /api/auth (dont change-password) sont accessibles.
+app.Use(async (context, next) =>
+{
+    var mustChange = context.User.Identity?.IsAuthenticated == true &&
+                     context.User.HasClaim(AuthClaims.MustChangePassword, "true");
+
+    if (mustChange && !context.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "Changez votre mot de passe provisoire pour continuer.",
+            code = "password_change_required"
+        });
+        return;
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllers();

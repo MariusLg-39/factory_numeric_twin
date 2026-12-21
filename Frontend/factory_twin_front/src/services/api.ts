@@ -11,6 +11,7 @@ interface AuthResponse {
     firstName: string
     lastName: string
     roles: string[]
+    mustChangePassword?: boolean
   }
 }
 
@@ -41,6 +42,12 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Mot de passe provisoire non changé : le routeur redirige vers la première connexion
+    if (error.response?.status === 403 && error.response?.data?.code === 'password_change_required') {
+      window.dispatchEvent(new Event('auth:password-change-required'))
+      return Promise.reject(error)
+    }
+
     const originalRequest = error.config as
       | RetryableRequestConfig
       | undefined

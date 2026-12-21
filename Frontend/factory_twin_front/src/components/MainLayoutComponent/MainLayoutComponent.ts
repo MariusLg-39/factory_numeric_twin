@@ -9,14 +9,22 @@ export function useMainLayout() {
 
   const sidebarCollapsed = ref(false)
 
+  const today = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date())
+
   async function handleLogout() {
-    logout()
+    await logout()
     await router.push({ name: 'login' })
   }
 
   return {
     user,
     sidebarCollapsed,
-    handleLogout
+    today,
+    handleLogout,
   }
 }

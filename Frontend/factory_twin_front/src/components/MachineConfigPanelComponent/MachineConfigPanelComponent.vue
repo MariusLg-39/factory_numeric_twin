@@ -4,6 +4,8 @@ import type { MachineConfiguration } from '@/services/machineService'
 
 const props = defineProps<{
   machineId: string
+  // Paramètres gérés ailleurs (ex : programme du robot) : non listés ici
+  hiddenNames?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -11,7 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const {
-  configurations,
+  visibleConfigurations,
   loading,
   errorMessage,
   showAddForm,
@@ -33,11 +35,11 @@ const {
 
     <p v-if="loading" class="muted">Chargement des configurations...</p>
 
-    <p v-else-if="configurations.length === 0 && !showAddForm" class="muted">
+    <p v-else-if="visibleConfigurations.length === 0 && !showAddForm" class="muted">
       Aucun paramètre pour cette machine.
     </p>
 
-    <div v-for="c in configurations" :key="c.id" class="config-card">
+    <div v-for="c in visibleConfigurations" :key="c.id" class="config-card">
       <div class="config-header">
         <strong class="config-name">{{ c.name }}</strong>
 

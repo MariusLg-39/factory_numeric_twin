@@ -19,6 +19,7 @@ import {
   guessModelKind,
   suggestedConfigurations,
   type ModelKind,
+  type ModelType,
 } from '@/models3D/catalog'
 
 const MAX_MODEL_SIZE = 100 * 1024 * 1024
@@ -346,6 +347,57 @@ export function useCatalogPage() {
     }
   }
 
+  // ---------------- Pack « Ligne RAM » ----------------
+  // Crée d'un coup tous les équipements de la ligne (et un bras robot / un convoyeur),
+  // sans doublon : un modèle déjà présent sous le même nom est ignoré.
+  const packTypes = computed(() =>
+    MODEL_TYPES.filter((t) => t.group === 'Ligne RAM' || t.kind === 'robot-arm' || t.kind === 'conveyor-straight'),
+  )
+  const packMissing = computed(() => {
+    const names = new Set(models.value.map((m) => m.name.trim().toLowerCase()))
+    return packTypes.value.filter((t) => !names.has(t.label.toLowerCase()))
+  })
+  const packProgress = ref<{ done: number; total: number; current: string } | null>(null)
+
+  async function importRamPack() {
+    const missing = packMissing.value
+    if (missing.length === 0 || packProgress.value) return
+    if (!confirm(`Ajouter ${missing.length} modèle(s) de la ligne RAM au catalogue ?`)) return
+
+    errorMessage.value = ''
+    packProgress.value = { done: 0, total: missing.length, current: '' }
+    const { generateModelFile } = await import('@/models3D/generate')
+    const failed: string[] = []
+
+    for (const type of missing) {
+      packProgress.value.current = type.label
+      try {
+        const model = await createMachineModel({
+          name: type.label,
+          type: type.step ? `${type.step} · ${type.label}` : type.label,
+          description: type.description,
+          defaultConfigurations: suggestedConfigurations(type.kind),
+        })
+        await uploadModel3D(model.id, await generateModelFile(type.kind, defaultParams(type.kind)))
+      } catch {
+        failed.push(type.label)
+      }
+      packProgress.value.done++
+    }
+
+    packProgress.value = null
+    if (failed.length) errorMessage.value = `Non ajoutés : ${failed.join(', ')}.`
+    else flash('Ligne RAM ajoutée au catalogue. Pose les machines depuis l\'éditeur 3D.')
+    await load()
+  }
+
+  // Liste « Générer » groupée (manutention / ligne RAM)
+  const modelTypeGroups = computed(() => {
+    const groups = new Map<string, ModelType[]>()
+    for (const type of MODEL_TYPES) groups.set(type.group, [...(groups.get(type.group) ?? []), type])
+    return [...groups].map(([label, items]) => ({ label, items }))
+  })
+
   onMounted(load)
 
   return {
@@ -367,6 +419,10 @@ export function useCatalogPage() {
     modelFile,
     fileInput,
     modelTypes: MODEL_TYPES,
+    modelTypeGroups,
+    packMissing,
+    packProgress,
+    importRamPack,
     generateKind,
     generateParams,
     generateType,

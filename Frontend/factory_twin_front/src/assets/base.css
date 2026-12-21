@@ -1,0 +1,93 @@
+/* ============================================================
+   Jetons de style de Factory Twin
+   Papier chaud, encre, filets fins. Un seul accent (orange signal).
+   ============================================================ */
+
+:root {
+  --paper: #f3f1ec;
+  --surface: #fbfaf7;
+  --surface-sunk: #ebe8e1;
+  --ink: #1c1b19;
+  --ink-soft: #3d3b36;
+  --muted: #6b675d;
+  --faint: #8f8a7e;
+  --line: #dcd8cf;
+  --line-strong: #c4bfb4;
+
+  --accent: #d9480f;
+  --accent-soft: #fff0e6;
+
+  --ok: #2f9e44;
+  --warn: #e67700;
+  --danger: #c92a2a;
+  --info: #1c7ed6;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --radius: 2px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed: 60px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'ss02';
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* Petites étiquettes techniques (en-têtes de colonnes, rubriques) */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+::selection {
+  background: #ffd8bf;
+}

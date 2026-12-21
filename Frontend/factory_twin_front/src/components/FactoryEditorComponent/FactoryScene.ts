@@ -6,6 +6,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { createRig, type MachineRig, type RigInfo } from './machineRigs'
 import type { Machine, MachinePlacement } from '@/services/machineService'
+import type { ProgramCheck, RobotProgram } from '../../models3D/robotProgram'
 
 // ============================================================
 // Scène 3D de l'usine : sol, machines, sélection et déplacement.
@@ -13,6 +14,12 @@ import type { Machine, MachinePlacement } from '@/services/machineService'
 // ============================================================
 
 export type TransformMode = 'translate' | 'rotate'
+
+export interface Point3 {
+  x: number
+  y: number
+  z: number
+}
 
 export interface FactorySceneCallbacks {
   onSelect: (machineId: string | null) => void
@@ -33,8 +40,8 @@ interface MachineEntry {
 }
 
 const FLOOR_SIZE = 80 // mètres
-const PLACEHOLDER_COLOR = 0x60a5fa
-const SELECTION_COLOR = 0xf59e0b
+const PLACEHOLDER_COLOR = 0xb5b0a4
+const SELECTION_COLOR = 0xd9480f
 const DEG = Math.PI / 180
 
 export class FactoryScene {
@@ -63,6 +70,13 @@ export class FactoryScene {
   private readonly spawning = new Map<string, number>() // machineId -> temps écoulé (s)
   private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   private animationsEnabled = true
+  private floor!: THREE.Mesh
+  // Choix d'un point dans la scène (programme du robot)
+  private pointPick: { resolve: (point: Point3 | null) => void; exclude: string } | null = null
+  private readonly pickCursor = new THREE.Mesh(
+    new THREE.SphereGeometry(0.03, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xe8590c, depthTest: false }),
+  )
 
   constructor(container: HTMLElement, callbacks: FactorySceneCallbacks) {
     this.container = container
@@ -118,7 +132,12 @@ export class FactoryScene {
     const canvas = this.renderer.domElement
     canvas.addEventListener('pointerdown', this.handlePointerDown)
     canvas.addEventListener('pointerup', this.handlePointerUp)
+    canvas.addEventListener('pointermove', this.handlePointerMove)
     window.addEventListener('keydown', this.handleKeyDown)
+
+    this.pickCursor.renderOrder = 20
+    this.pickCursor.visible = false
+    this.scene.add(this.pickCursor)
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
@@ -131,8 +150,8 @@ export class FactoryScene {
   // ============================================================
 
   private buildEnvironment() {
-    this.scene.background = new THREE.Color(0xeef2f7)
-    this.scene.fog = new THREE.Fog(0xeef2f7, 80, 200)
+    this.scene.background = new THREE.Color(0xe9e7e1)
+    this.scene.fog = new THREE.Fog(0xe9e7e1, 80, 200)
 
     // Reflets doux sur les métaux
     const pmrem = new THREE.PMREMGenerator(this.renderer)
@@ -140,7 +159,7 @@ export class FactoryScene {
     this.scene.environmentIntensity = 0.55
     pmrem.dispose()
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.1)
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xa8a398, 1.1)
     this.scene.add(hemi)
 
     const sun = new THREE.DirectionalLight(0xffffff, 2)
@@ -153,15 +172,16 @@ export class FactoryScene {
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0xf4f3ef, roughness: 0.95 }),
     )
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
     floor.name = 'floor'
     this.scene.add(floor)
+    this.floor = floor
 
     // Grille : 1 carreau = 1 mètre
-    const grid = new THREE.GridHelper(FLOOR_SIZE, FLOOR_SIZE, 0x94a3b8, 0xd8dee8)
+    const grid = new THREE.GridHelper(FLOOR_SIZE, FLOOR_SIZE, 0xa8a398, 0xdcd8cf)
     grid.position.y = 0.002
     this.scene.add(grid)
   }
@@ -183,7 +203,7 @@ export class FactoryScene {
       const existing = this.entries.get(machine.id)
       if (existing) {
         existing.machine = machine
-        existing.rig?.setRunning(machine.status === 'Running')
+        existing.rig?.setStatus(machine.status)
         this.updateLabel(machine.id)
         return
       }
@@ -246,7 +266,10 @@ export class FactoryScene {
       current.rig?.dispose()
       current.rig = rig
       if (rig) {
-        rig.setRunning(current.machine.status === 'Running')
+        // Pièces et repères du robot : même repère que le modèle, hors boîte de sélection
+        if (rig.overlay) current.root.add(rig.overlay)
+        rig.robot?.setTargetsVisible(this.selectedId === machineId)
+        rig.setStatus(current.machine.status)
         this.callbacks.onRigReady?.(machineId, rig.info)
       }
 
@@ -323,6 +346,7 @@ export class FactoryScene {
 
     for (const [id, entry] of this.entries) {
       entry.label.element.classList.toggle('selected', id === this.selectedId)
+      entry.rig?.robot?.setTargetsVisible(id === this.selectedId)
     }
 
     if (this.selectedId) {
@@ -451,6 +475,62 @@ export class FactoryScene {
     this.entries.get(machineId)?.rig?.setSpeed(speed)
   }
 
+  // Bras robot : programme de prise-dépose (points dans le repère du robot)
+  setRobotProgram(machineId: string, program: RobotProgram): ProgramCheck | null {
+    const robot = this.entries.get(machineId)?.rig?.robot
+    if (!robot) return null
+    robot.setProgram(program)
+    return robot.status
+  }
+
+  // Convertit un point de la scène dans le repère d'une machine (mètres du modèle)
+  toMachineLocal(machineId: string, point: Point3): Point3 | null {
+    const entry = this.entries.get(machineId)
+    if (!entry) return null
+    entry.root.updateMatrixWorld(true)
+    const local = entry.root.worldToLocal(new THREE.Vector3(point.x, point.y, point.z))
+    return { x: round(local.x, 3), y: round(local.y, 3), z: round(local.z, 3) }
+  }
+
+  // Attend un clic sur une surface de la scène (sol, convoyeur, machine…).
+  // Résout null si l'utilisateur annule (Échap). La machine « exclude » est ignorée.
+  pickPoint(exclude: string): Promise<Point3 | null> {
+    this.cancelPointPick()
+    this.transform.enabled = false
+    this.renderer.domElement.style.cursor = 'crosshair'
+    return new Promise((resolve) => {
+      this.pointPick = { resolve, exclude }
+    })
+  }
+
+  cancelPointPick() {
+    this.finishPointPick(null)
+  }
+
+  private finishPointPick(point: Point3 | null) {
+    const pick = this.pointPick
+    if (!pick) return
+    this.pointPick = null
+    this.pickCursor.visible = false
+    this.transform.enabled = true
+    this.renderer.domElement.style.cursor = ''
+    pick.resolve(point)
+  }
+
+  private surfaceUnder(clientX: number, clientY: number): THREE.Vector3 | null {
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+
+    const exclude = this.pointPick?.exclude
+    const targets: THREE.Object3D[] = [this.floor]
+    for (const [id, entry] of this.entries) {
+      if (id !== exclude && entry.root.visible) targets.push(entry.content)
+    }
+    const hit = this.raycaster.intersectObjects(targets, true).find((h) => (h.object as THREE.Mesh).isMesh)
+    return hit ? hit.point : null
+  }
+
   getRigInfo(machineId: string): RigInfo | null {
     return this.entries.get(machineId)?.rig?.info ?? null
   }
@@ -512,9 +592,23 @@ export class FactoryScene {
     this.pointerDownAt = { x: event.clientX, y: event.clientY }
   }
 
+  private handlePointerMove = (event: PointerEvent) => {
+    if (!this.pointPick) return
+    const point = this.surfaceUnder(event.clientX, event.clientY)
+    this.pickCursor.visible = !!point
+    if (point) this.pickCursor.position.copy(point)
+  }
+
   private handlePointerUp = (event: PointerEvent) => {
     const start = this.pointerDownAt
     this.pointerDownAt = null
+
+    if (this.pointPick) {
+      if (!start || event.button !== 0 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return
+      const point = this.surfaceUnder(event.clientX, event.clientY)
+      if (point) this.finishPointPick({ x: round(point.x, 3), y: round(point.y, 3), z: round(point.z, 3) })
+      return
+    }
 
     // Un glissé (rotation de caméra ou déplacement) n'est pas un clic
     if (!start || event.button !== 0 || this.transform.dragging) return
@@ -547,6 +641,11 @@ export class FactoryScene {
   private handleKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null
     if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+
+    if (event.key === 'Escape' && this.pointPick) {
+      this.cancelPointPick()
+      return
+    }
 
     if (event.key === 'Escape') {
       this.select(null)
@@ -606,6 +705,8 @@ export class FactoryScene {
     const canvas = this.renderer.domElement
     canvas.removeEventListener('pointerdown', this.handlePointerDown)
     canvas.removeEventListener('pointerup', this.handlePointerUp)
+    canvas.removeEventListener('pointermove', this.handlePointerMove)
+    this.cancelPointPick()
 
     for (const entry of this.entries.values()) entry.rig?.dispose()
     this.timer.dispose()

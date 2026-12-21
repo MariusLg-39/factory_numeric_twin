@@ -3,6 +3,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { FactoryScene, type TransformMode } from './FactoryScene'
 import type { RigInfo } from './machineRigs'
 import {
+  PROGRAM_CONFIG_NAMES,
+  PROGRAM_FIELDS,
+  defaultFlatProgram,
+  programFromConfigurations,
+  toProgram,
+  type FlatProgram,
+  type ProgramCheck,
+  type ProgramKey,
+} from '../../models3D/robotProgram'
+import {
   MACHINE_STATUSES,
   apiErrorMessage,
   createConfiguration,
@@ -328,8 +338,19 @@ export function useFactoryEditor() {
       scene.value?.setHeight(machineId, value)
     }
 
+    // Programme en cours de saisie : les valeurs à l'écran priment sur celles rechargées
+    if (info.programmable && !pendingPrograms.has(machineId)) {
+      const flat = programFromConfigurations(configurations)
+      programs.value[machineId] = flat
+      programConfigs[machineId] = Object.fromEntries(
+        PROGRAM_FIELDS.map((f) => [f.key, configurations.find((c) => c.name.trim().toLowerCase() === f.name.toLowerCase())]),
+      ) as Partial<Record<ProgramKey, MachineConfiguration>>
+      applyProgram(machineId)
+    }
+
     const speed = find(/^vitesse/i)
-    scene.value?.setSpeed(machineId, speed ? speed.value : info.kind === 'robot-arm' ? 100 : (info.speed ?? 0))
+    // Convoyeur : m/s ; robot et équipements : % de la cadence nominale
+    scene.value?.setSpeed(machineId, speed ? speed.value : info.kind === 'conveyor' ? (info.speed ?? 0) : 100)
   }
 
   // Recadrage unique après le chargement des premiers modèles (sauf si une machine est visée)
@@ -381,6 +402,135 @@ export function useFactoryEditor() {
     }
   }
 
+  // ============================================================
+  // BRAS ROBOT : PROGRAMME DE PRISE-DÉPOSE
+  // ============================================================
+
+  const programs = ref<Record<string, FlatProgram>>({})
+  const programChecks = ref<Record<string, ProgramCheck>>({})
+  const programConfigs: Record<string, Partial<Record<ProgramKey, MachineConfiguration>>> = {}
+  const pickingTarget = ref<'pick' | 'place' | null>(null)
+  const pendingPrograms = new Set<string>() // modifié, pas encore enregistré
+  let programSaveTimer: ReturnType<typeof setTimeout> | undefined
+
+  const selectedProgram = computed(() => (selectedId.value ? (programs.value[selectedId.value] ?? null) : null))
+  const selectedProgramCheck = computed(() =>
+    selectedId.value ? (programChecks.value[selectedId.value] ?? null) : null,
+  )
+  const programFields = {
+    pick: PROGRAM_FIELDS.filter((f) => f.key.startsWith('pick')),
+    place: PROGRAM_FIELDS.filter((f) => f.key.startsWith('place')),
+    approach: PROGRAM_FIELDS.find((f) => f.key === 'approach')!,
+  }
+  // Les valeurs du programme ne sont pas répétées dans la liste générique des configurations
+  const hiddenConfigNames = computed(() => (selectedRig.value?.programmable ? PROGRAM_CONFIG_NAMES : []))
+
+  function applyProgram(machineId: string) {
+    const flat = programs.value[machineId]
+    if (!flat || !scene.value) return
+    const check = scene.value.setRobotProgram(machineId, toProgram(flat))
+    if (check) programChecks.value[machineId] = check
+  }
+
+  function setProgramValue(key: ProgramKey, value: number | null) {
+    const id = selectedId.value
+    const flat = id ? programs.value[id] : null
+    const field = PROGRAM_FIELDS.find((f) => f.key === key)
+    if (!id || !flat || !field || value === null || !Number.isFinite(value)) return
+
+    flat[key] = Math.round(clamp(value, field.min, field.max) * 1000) / 1000
+    applyProgram(id)
+    scheduleProgramSave(id)
+  }
+
+  function scheduleProgramSave(machineId: string) {
+    pendingPrograms.add(machineId)
+    clearTimeout(programSaveTimer)
+    programSaveTimer = setTimeout(() => saveProgram(machineId), 600)
+  }
+
+  // Enregistre les valeurs modifiées (une configuration par valeur du programme)
+  async function saveProgram(machineId: string) {
+    const flat = programs.value[machineId]
+    if (!flat) return
+    const stored = (programConfigs[machineId] ??= {})
+
+    const changed = PROGRAM_FIELDS.filter((f) => {
+      const config = stored[f.key]
+      return !config || Math.abs(config.value - flat[f.key]) > 1e-6
+    })
+    if (changed.length === 0) {
+      pendingPrograms.delete(machineId)
+      return
+    }
+
+    saveState.value = 'saving'
+    try {
+      for (const field of changed) {
+        const existing = stored[field.key]
+        const request = {
+          name: existing?.name ?? field.name,
+          unit: field.unit,
+          minValue: Math.min(field.min, existing?.minValue ?? field.min),
+          maxValue: Math.max(field.max, existing?.maxValue ?? field.max),
+          value: flat[field.key],
+        }
+        stored[field.key] = existing
+          ? await updateConfiguration(machineId, existing.id, request)
+          : await createConfiguration(machineId, request)
+      }
+      pendingPrograms.delete(machineId)
+      if (selectedId.value === machineId) configPanelKey.value++
+      markSaved()
+    } catch (error) {
+      pendingPrograms.delete(machineId)
+      saveState.value = 'idle'
+      errorMessage.value = apiErrorMessage(error, "Impossible d'enregistrer le programme du robot.")
+    }
+  }
+
+  // Clic dans la scène : le point touché devient le point de prise / dépose
+  async function pickProgramPoint(target: 'pick' | 'place') {
+    const id = selectedId.value
+    if (!id || !scene.value) return
+    if (pickingTarget.value === target) {
+      scene.value.cancelPointPick()
+      return
+    }
+
+    pickingTarget.value = target
+    const point = await scene.value.pickPoint(id)
+    pickingTarget.value = null
+    if (!point || selectedId.value !== id) return
+
+    const local = scene.value.toMachineLocal(id, point)
+    if (!local) return
+    setProgramValue(`${target}X`, local.x)
+    setProgramValue(`${target}Y`, Math.max(0, local.y))
+    setProgramValue(`${target}Z`, local.z)
+  }
+
+  function resetProgram() {
+    const id = selectedId.value
+    if (!id || !programs.value[id]) return
+    programs.value[id] = defaultFlatProgram()
+    applyProgram(id)
+    scheduleProgramSave(id)
+  }
+
+  function swapProgramPoints() {
+    const id = selectedId.value
+    const flat = id ? programs.value[id] : null
+    if (!id || !flat) return
+    for (const axis of ['X', 'Y', 'Z', 'Yaw'] as const) {
+      const a = flat[`pick${axis}`]
+      flat[`pick${axis}`] = flat[`place${axis}`]
+      flat[`place${axis}`] = a
+    }
+    applyProgram(id)
+    scheduleProgramSave(id)
+  }
+
   function onConfigurationsChanged(configurations: MachineConfiguration[]) {
     if (selectedId.value) applyConfigurations(selectedId.value, configurations)
   }
@@ -424,7 +574,16 @@ export function useFactoryEditor() {
   }
 
   function selectMachine(machineId: string | null, focus = false) {
-    if (machineId !== selectedId.value) sidePanel.value?.scrollTo({ top: 0 })
+    if (machineId !== selectedId.value) {
+      sidePanel.value?.scrollTo({ top: 0 })
+      scene.value?.cancelPointPick()
+      // Enregistre tout de suite le programme en cours d'édition de la machine quittée
+      if (selectedId.value && programSaveTimer) {
+        clearTimeout(programSaveTimer)
+        programSaveTimer = undefined
+        saveProgram(selectedId.value)
+      }
+    }
     selectedId.value = machineId
     scene.value?.select(machineId)
 
@@ -536,6 +695,8 @@ export function useFactoryEditor() {
   onBeforeUnmount(() => {
     clearTimeout(heightSaveTimer)
     clearTimeout(frameTimer)
+    if (programSaveTimer && selectedId.value) saveProgram(selectedId.value)
+    clearTimeout(programSaveTimer)
     window.removeEventListener('keydown', onKeyDown)
     scene.value?.dispose()
     scene.value = null
@@ -576,6 +737,15 @@ export function useFactoryEditor() {
     selectedHeight,
     configPanelKey,
     onConfigurationsChanged,
+    selectedProgram,
+    selectedProgramCheck,
+    programFields,
+    hiddenConfigNames,
+    pickingTarget,
+    setProgramValue,
+    pickProgramPoint,
+    resetProgram,
+    swapProgramPoints,
     libraryOpen,
     librarySearch,
     libraryModels,
@@ -592,4 +762,8 @@ export function useFactoryEditor() {
     openCatalog,
     openLines,
   }
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
 }

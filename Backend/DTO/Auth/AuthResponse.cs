@@ -16,4 +16,7 @@ public class UserInfo
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public IList<string> Roles { get; set; } = new List<string>();
+
+    // Mot de passe provisoire : le front oblige à le changer avant d'utiliser l'application
+    public bool MustChangePassword { get; set; }
 }
