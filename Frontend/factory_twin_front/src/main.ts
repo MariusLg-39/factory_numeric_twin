@@ -8,7 +8,7 @@ import App from './App.vue'
 import router from './router'
 
 import PrimeVue from 'primevue/config'
-import Aura from '@primeuix/themes/aura'
+import { FactoryTheme } from './theme'
 
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
@@ -32,7 +32,9 @@ app.use(router)
 
 app.use(PrimeVue, {
   theme: {
-    preset: Aura
+    preset: FactoryTheme,
+    // Pas de mode sombre automatique : l'interface reste lisible en atelier
+    options: { darkModeSelector: false }
   }
 })
 

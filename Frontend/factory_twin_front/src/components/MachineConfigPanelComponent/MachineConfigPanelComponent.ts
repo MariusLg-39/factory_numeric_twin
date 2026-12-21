@@ -1,4 +1,4 @@
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import {
   apiErrorMessage,
   createConfiguration,
@@ -39,8 +39,15 @@ function emptyRequest(): MachineConfigurationRequest {
 // Prévient le parent à chaque changement (l'éditeur 3D applique « Hauteur » / « Vitesse »)
 export type ConfigChangedEmit = (e: 'changed', configurations: MachineConfiguration[]) => void
 
-export function useMachineConfigPanel(props: { machineId: string }, emit?: ConfigChangedEmit) {
+export function useMachineConfigPanel(
+  props: { machineId: string; hiddenNames?: string[] },
+  emit?: ConfigChangedEmit,
+) {
   const configurations = ref<EditableConfiguration[]>([])
+  const visibleConfigurations = computed(() => {
+    const hidden = new Set((props.hiddenNames ?? []).map((n) => n.toLowerCase()))
+    return configurations.value.filter((c) => !hidden.has(c.original.name.trim().toLowerCase()))
+  })
   const loading = ref(false)
   const errorMessage = ref('')
   const showAddForm = ref(false)
@@ -168,6 +175,7 @@ export function useMachineConfigPanel(props: { machineId: string }, emit?: Confi
 
   return {
     configurations,
+    visibleConfigurations,
     loading,
     errorMessage,
     showAddForm,

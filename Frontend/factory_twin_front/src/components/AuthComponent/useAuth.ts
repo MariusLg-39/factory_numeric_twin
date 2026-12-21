@@ -8,6 +8,7 @@ interface AuthUser {
   firstName: string
   lastName: string
   roles?: string[]
+  mustChangePassword?: boolean
 }
 
 interface AuthResponse {
@@ -41,6 +42,13 @@ const user = ref<AuthUser | null>(getStoredUser())
 window.addEventListener('auth:cleared', () => {
   token.value = null
   user.value = null
+})
+
+window.addEventListener('auth:password-change-required', () => {
+  if (user.value && !user.value.mustChangePassword) {
+    user.value = { ...user.value, mustChangePassword: true }
+    localStorage.setItem('auth_user', JSON.stringify(user.value))
+  }
 })
 
 window.addEventListener('auth:updated', ((event: CustomEvent<AuthResponse>) => {
@@ -81,6 +89,7 @@ function getErrorMessage(
 
 export function useAuth() {
   const isAuthenticated = computed(() => token.value !== null)
+  const mustChangePassword = computed(() => user.value?.mustChangePassword === true)
 
   async function login(
     email: string,
@@ -124,6 +133,19 @@ export function useAuth() {
     }
   }
 
+  // Remplace le mot de passe (provisoire ou non) ; le serveur renvoie de nouveaux jetons
+  async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    try {
+      const response = await api.post<AuthResponse>('/auth/change-password', {
+        currentPassword,
+        newPassword,
+      })
+      saveAuth(response.data)
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Impossible de changer le mot de passe.'))
+    }
+  }
+
   async function logout(): Promise<void> {
     const refreshToken = localStorage.getItem('refresh_token')
 
@@ -142,6 +164,8 @@ export function useAuth() {
     token,
     user,
     isAuthenticated,
+    mustChangePassword,
+    changePassword,
     login,
     register,
     logout,

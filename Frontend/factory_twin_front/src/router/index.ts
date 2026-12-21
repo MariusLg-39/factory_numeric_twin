@@ -4,6 +4,7 @@ import {
 } from 'vue-router'
 
 import LoginComponent from '../components/AuthComponent/LoginComponent.vue'
+import FirstLoginComponent from '../components/AuthComponent/FirstLoginComponent.vue'
 
 import { useAuth } from '../components/AuthComponent/useAuth'
 import HomePageComponent from '@/components/HomePageComponent/HomePageComponent.vue'
@@ -28,6 +29,14 @@ const router = createRouter({
     },
 
     {
+      // Première connexion : remplacement obligatoire du mot de passe provisoire
+      path: '/premiere-connexion',
+      name: 'change-password',
+      component: FirstLoginComponent,
+      meta: { requiresAuth: true }
+    },
+
+    {
       path: '/',
       component: MainLayoutComponent,
       meta: { requiresAuth: true }, // hérité par tous les enfants
@@ -37,8 +46,9 @@ const router = createRouter({
           name: 'home',
           component: HomePageComponent,
           meta: {
-            title: 'Dashboard',
-            subtitle: "Vue d'ensemble de votre usine"
+            title: 'Tableau de bord',
+            subtitle: "Vue d'ensemble de l'usine",
+            section: 'Usine'
           }
         },
         {
@@ -47,6 +57,7 @@ const router = createRouter({
           component: ProductionLineComponent,
           meta: {
             title: 'Lignes de production',
+            section: 'Usine',
             subtitle: 'Les lignes de l\'usine'
           }
         },
@@ -56,6 +67,7 @@ const router = createRouter({
           component: ProductComponent,
           meta: {
             title: 'Produits',
+            section: 'Référentiel',
             subtitle: 'Gérez vos produits'
           }
         },
@@ -65,6 +77,7 @@ const router = createRouter({
           component: CatalogComponent,
           meta: {
             title: 'Catalogue de machines',
+            section: 'Référentiel',
             subtitle: 'Modèles 3D et configurations par défaut'
           }
         },
@@ -74,6 +87,7 @@ const router = createRouter({
           component: MachineComponent,
           meta: {
             title: 'Machines',
+            section: 'Usine',
             subtitle: 'Les machines de l\'usine'
           }
         },
@@ -84,6 +98,7 @@ const router = createRouter({
           component: () => import('@/components/FactoryEditorComponent/FactoryEditorComponent.vue'),
           meta: {
             title: 'Éditeur 3D',
+            section: 'Usine',
             subtitle: 'Jumeau numérique de l\'usine'
           }
         },
@@ -93,6 +108,7 @@ const router = createRouter({
           component: UserComponent,
           meta: {
             title: 'Utilisateurs',
+            section: 'Administration',
             subtitle: 'Gérez vos utilisateurs'
           },
         },
@@ -102,6 +118,7 @@ const router = createRouter({
           component: SettingsComponent,
           meta: {
             title: 'Paramètres',
+            section: 'Compte',
             subtitle: 'Gérez vos paramètres'
           },
         }
@@ -111,7 +128,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, mustChangePassword } = useAuth()
 
   if (
     to.meta.requiresAuth &&
@@ -120,6 +137,15 @@ router.beforeEach((to) => {
     return {
       name: 'login'
     }
+  }
+
+  // Mot de passe provisoire : rien d'autre n'est accessible avant de l'avoir changé
+  if (isAuthenticated.value && mustChangePassword.value && to.name !== 'change-password') {
+    return { name: 'change-password' }
+  }
+
+  if (to.name === 'change-password' && !mustChangePassword.value) {
+    return { name: 'home' }
   }
 
   if (
@@ -132,6 +158,11 @@ router.beforeEach((to) => {
   }
 
   return true
+})
+
+// Le serveur refuse les requêtes tant que le mot de passe provisoire n'est pas changé
+window.addEventListener('auth:password-change-required', () => {
+  if (router.currentRoute.value.name !== 'change-password') router.push({ name: 'change-password' })
 })
 
 export default router

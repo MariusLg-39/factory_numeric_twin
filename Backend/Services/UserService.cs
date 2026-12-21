@@ -1,5 +1,6 @@
 
 using Microsoft.AspNetCore.Identity;
+using ProjetFullstack.Authentication;
 using ProjetFullstack.Data;
 using ProjetFullstack.DTO.Users;
 using ProjetFullstack.Models;
@@ -91,6 +92,18 @@ public class UserService : IUserService
                     result.Errors.Select(e => e.Description));
 
                 return (false, errors, null);
+            }
+
+            // Mot de passe choisi par l'administrateur : provisoire, à changer à la première connexion
+            var claimResult = await _userManager.AddClaimAsync(
+                user,
+                new System.Security.Claims.Claim(AuthClaims.MustChangePassword, "true"));
+
+            if (claimResult is { Succeeded: false })
+            {
+                await transaction.RollbackAsync();
+
+                return (false, string.Join(", ", claimResult.Errors.Select(e => e.Description)), null);
             }
 
             var role = request.IsAdmin ? "Admin" : "User";

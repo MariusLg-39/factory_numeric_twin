@@ -19,7 +19,10 @@ const {
   modelModeOptions,
   modelFile,
   fileInput,
-  modelTypes,
+  modelTypeGroups,
+  packMissing,
+  packProgress,
+  importRamPack,
   generateKind,
   generateParams,
   generateType,
@@ -51,6 +54,16 @@ const {
           <i class="pi pi-search" />
           <PrimeInputText v-model="search" placeholder="Rechercher…" size="small" />
         </span>
+        <PrimeButton
+          v-if="packMissing.length || packProgress"
+          :label="packProgress ? `Ligne RAM ${packProgress.done}/${packProgress.total}` : 'Ajouter la ligne RAM'"
+          :icon="packProgress ? 'pi pi-spin pi-spinner' : 'pi pi-download'"
+          severity="secondary"
+          outlined
+          :disabled="!!packProgress"
+          v-tooltip.bottom="packProgress ? packProgress.current : `${packMissing.length} équipement(s) à générer`"
+          @click="importRamPack"
+        />
         <PrimeButton label="Nouveau modèle" icon="pi pi-plus" @click="openCreate" />
       </div>
     </div>
@@ -67,8 +80,14 @@ const {
     <div v-else-if="models.length === 0" class="empty">
       <i class="pi pi-box" />
       <strong>Le catalogue est vide</strong>
-      <span>Crée un premier modèle : un bras robot ou un convoyeur peuvent être générés automatiquement.</span>
-      <PrimeButton label="Nouveau modèle" icon="pi pi-plus" @click="openCreate" />
+      <span>
+        Crée un premier modèle, ou ajoute d'un coup les équipements de la ligne RAM (du tirage du lingot au test des
+        barrettes), avec un bras robot et un convoyeur.
+      </span>
+      <div class="empty-actions">
+        <PrimeButton label="Ajouter la ligne RAM" icon="pi pi-download" :loading="!!packProgress" @click="importRamPack" />
+        <PrimeButton label="Nouveau modèle" icon="pi pi-plus" severity="secondary" outlined @click="openCreate" />
+      </div>
     </div>
 
     <div v-else class="model-grid">
@@ -219,13 +238,17 @@ const {
             <div v-else-if="modelMode === 'generate'" class="mode-body">
               <PrimeSelect
                 v-model="generateKind"
-                :options="modelTypes"
+                :options="modelTypeGroups"
                 option-label="label"
                 option-value="kind"
+                option-group-label="label"
+                option-group-children="items"
                 size="small"
                 fluid
               />
-              <p class="muted">{{ generateType.description }}</p>
+              <p class="muted">
+                <strong v-if="generateType.step">{{ generateType.step }} — </strong>{{ generateType.description }}
+              </p>
               <div v-if="generateType.params.length" class="param-grid">
                 <label v-for="param in generateType.params" :key="`${generateKind}-${param.key}`">
                   {{ param.label }}

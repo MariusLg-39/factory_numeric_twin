@@ -131,6 +131,41 @@ public async Task<IActionResult> Revoke()
     return NoContent();
 }
 
+[HttpPost("change-password")]
+[Authorize]
+public async Task<IActionResult> ChangePassword(
+    [FromBody] ChangePasswordRequest request)
+{
+    var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    if (!Guid.TryParse(userIdValue, out var userId))
+    {
+        return Unauthorized();
+    }
+
+    try
+    {
+        var response = await _authService.ChangePasswordAsync(userId, request);
+
+        SetRefreshTokenCookie(
+            response.RefreshToken,
+            response.RefreshTokenExpiresAt);
+
+        return Ok(response);
+    }
+    catch (UnauthorizedAccessException)
+    {
+        return Unauthorized();
+    }
+    catch (InvalidOperationException ex)
+    {
+        return BadRequest(new
+        {
+            message = ex.Message
+        });
+    }
+}
+
 private void SetRefreshTokenCookie(
     string refreshToken,
     DateTime expiresAt)

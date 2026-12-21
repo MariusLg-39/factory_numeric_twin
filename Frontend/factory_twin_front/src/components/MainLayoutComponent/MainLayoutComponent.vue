@@ -2,40 +2,21 @@
 import { useMainLayout } from './MainLayoutComponent'
 import SidebarComponent from '../SidebarComponent/SidebarComponent.vue'
 
-const {
-  user,
-  sidebarCollapsed,
-  handleLogout
-} = useMainLayout()
+const { sidebarCollapsed, today, handleLogout } = useMainLayout()
 </script>
 
 <template>
-  <main class="home-page">
-    <SidebarComponent
-      v-model:collapsed="sidebarCollapsed"
-      @logout="handleLogout"
-    />
+  <main class="shell">
+    <SidebarComponent v-model:collapsed="sidebarCollapsed" @logout="handleLogout" />
 
-    <section
-      class="main-content"
-      :class="{ 'sidebar-collapsed': sidebarCollapsed }"
-    >
+    <section class="main-content" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
       <header class="topbar">
-        <div>
+        <div class="title">
+          <span class="kicker">Factory Twin / {{ $route.meta.section ?? 'Usine' }}</span>
           <h1>{{ $route.meta.title }}</h1>
-          <p>{{ $route.meta.subtitle }}</p>
         </div>
-
-        <div v-if="user" class="user-info">
-          <div class="user-avatar">
-            <i class="pi pi-user" />
-          </div>
-
-          <div class="user-details">
-            <strong>{{ user.firstName }} {{ user.lastName }}</strong>
-            <span>{{ user.email }}</span>
-          </div>
-        </div>
+        <p class="subtitle">{{ $route.meta.subtitle }}</p>
+        <span class="date num">{{ today }}</span>
       </header>
 
       <router-view />

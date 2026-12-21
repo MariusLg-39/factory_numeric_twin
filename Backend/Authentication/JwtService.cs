@@ -65,6 +65,13 @@ public class JwtService
                 user.UserName ?? user.Email ?? string.Empty)
         };
 
+        // Mot de passe provisoire : seul /api/auth reste accessible (voir Program.cs)
+        var userClaims = await _userManager.GetClaimsAsync(user);
+        if (userClaims.Any(c => c.Type == AuthClaims.MustChangePassword))
+        {
+            claims.Add(new Claim(AuthClaims.MustChangePassword, "true"));
+        }
+
         var roles = await _userManager.GetRolesAsync(user);
 
         foreach (var role in roles)

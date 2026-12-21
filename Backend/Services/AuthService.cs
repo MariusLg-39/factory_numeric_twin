@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
@@ -60,6 +61,9 @@ public AuthService(
             await _userManager.DeleteAsync(user);
             throw new InvalidOperationException("Unable to assign the user role.");
         }
+
+        // Le mot de passe choisi par l'administrateur est provisoire
+        await _userManager.AddClaimAsync(user, new Claim(AuthClaims.MustChangePassword, "true"));
 
         return await MapUser(user);
 }
@@ -178,6 +182,53 @@ public async Task RevokeRefreshTokenAsync(
         .UpdateAsync(storedToken);
 }
 
+public async Task<AuthResponse> ChangePasswordAsync(
+    Guid userId,
+    ChangePasswordRequest request)
+{
+    var user = await _userManager.FindByIdAsync(userId.ToString());
+
+    if (user is null || !user.IsActive)
+    {
+        throw new UnauthorizedAccessException("Invalid user.");
+    }
+
+    if (request.CurrentPassword == request.NewPassword)
+    {
+        throw new InvalidOperationException(
+            "Le nouveau mot de passe doit être différent de l'ancien.");
+    }
+
+    var result = await _userManager.ChangePasswordAsync(
+        user,
+        request.CurrentPassword,
+        request.NewPassword);
+
+    if (!result.Succeeded)
+    {
+        var wrongPassword = result.Errors.Any(e => e.Code == "PasswordMismatch");
+
+        throw new InvalidOperationException(
+            wrongPassword
+                ? "Le mot de passe actuel est incorrect."
+                : string.Join(" ", result.Errors.Select(e => e.Description)));
+    }
+
+    var claims = await _userManager.GetClaimsAsync(user);
+    var pending = claims.Where(c => c.Type == AuthClaims.MustChangePassword).ToList();
+
+    if (pending.Count > 0)
+    {
+        await _userManager.RemoveClaimsAsync(user, pending);
+    }
+
+    user.UpdatedAt = DateTime.UtcNow;
+    await _userManager.UpdateAsync(user);
+
+    // Nouveaux jetons : l'ancien JWT contient encore la revendication « mot de passe provisoire »
+    return await CreateAuthResponseAsync(user);
+}
+
 private async Task<AuthResponse>
     CreateAuthResponseAsync(ApplicationUser user)
 {
@@ -242,6 +293,7 @@ private static string HashToken(string token)
 private async Task<UserInfo> MapUser(ApplicationUser user)
 {
     var roles = await _userManager.GetRolesAsync(user);
+    var claims = await _userManager.GetClaimsAsync(user);
 
     return new UserInfo
     {
@@ -249,7 +301,8 @@ private async Task<UserInfo> MapUser(ApplicationUser user)
         Email = user.Email ?? string.Empty,
         FirstName = user.FirstName,
         LastName = user.LastName,
-        Roles = roles.ToList()
+        Roles = roles.ToList(),
+        MustChangePassword = claims.Any(c => c.Type == AuthClaims.MustChangePassword)
     };
 }
 

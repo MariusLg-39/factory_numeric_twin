@@ -37,6 +37,15 @@ const {
   selectedHeight,
   configPanelKey,
   onConfigurationsChanged,
+  selectedProgram,
+  selectedProgramCheck,
+  programFields,
+  hiddenConfigNames,
+  pickingTarget,
+  setProgramValue,
+  pickProgramPoint,
+  resetProgram,
+  swapProgramPoints,
   libraryOpen,
   librarySearch,
   libraryModels,
@@ -156,6 +165,11 @@ const {
           <i class="pi pi-inbox" />
           <strong>{{ machines.length === 0 ? 'L\'usine est vide' : 'Aucune machine dans cette ligne' }}</strong>
           <span>Clique sur un modèle de la bibliothèque, ou glisse-le ici.</span>
+        </div>
+        <div v-if="pickingTarget" class="pick-hint">
+          <span class="dot" :class="pickingTarget" />
+          Clique sur la surface où {{ pickingTarget === 'pick' ? 'prendre' : 'poser' }} la pièce
+          <kbd>Échap</kbd> pour annuler
         </div>
         <div v-if="dropActive" class="drop-hint"><i class="pi pi-download" /> Lâcher pour poser la machine</div>
         <div class="help">
@@ -338,6 +352,88 @@ const {
             <p class="hint">Enregistrée dans la configuration « Hauteur » de cette machine.</p>
           </section>
 
+          <section v-if="selectedRig?.programmable && selectedProgram" class="program">
+            <div class="section-title-row">
+              <h3>Programme prise / dépose</h3>
+              <div class="program-tools">
+                <PrimeButton
+                  icon="pi pi-arrow-right-arrow-left"
+                  text
+                  size="small"
+                  severity="secondary"
+                  aria-label="Inverser prise et dépose"
+                  v-tooltip.left="'Inverser prise et dépose'"
+                  @click="swapProgramPoints"
+                />
+                <PrimeButton
+                  icon="pi pi-replay"
+                  text
+                  size="small"
+                  severity="secondary"
+                  aria-label="Programme par défaut"
+                  v-tooltip.left="'Programme par défaut'"
+                  @click="resetProgram"
+                />
+              </div>
+            </div>
+
+            <div v-for="target in (['pick', 'place'] as const)" :key="target" class="program-point">
+              <div class="point-header">
+                <span class="dot" :class="target" />
+                <strong>{{ target === 'pick' ? 'Prise' : 'Dépose' }}</strong>
+                <PrimeButton
+                  :label="pickingTarget === target ? 'Annuler' : 'Pointer dans la scène'"
+                  :icon="pickingTarget === target ? 'pi pi-times' : 'pi pi-map-marker'"
+                  size="small"
+                  :outlined="pickingTarget !== target"
+                  class="point-pick"
+                  @click="pickProgramPoint(target)"
+                />
+              </div>
+              <div class="program-grid">
+                <label v-for="field in programFields[target]" :key="field.key">
+                  {{ field.label }}
+                  <PrimeInputNumber
+                    :model-value="selectedProgram[field.key]"
+                    :min="field.min"
+                    :max="field.max"
+                    :step="field.step"
+                    :min-fraction-digits="field.unit === 'm' ? 2 : 0"
+                    :max-fraction-digits="field.unit === 'm' ? 3 : 1"
+                    :suffix="` ${field.unit}`"
+                    size="small"
+                    fluid
+                    @update:model-value="setProgramValue(field.key, $event)"
+                  />
+                </label>
+              </div>
+              <p v-if="selectedProgramCheck?.[target]" class="program-error">
+                <i class="pi pi-exclamation-triangle" /> {{ selectedProgramCheck[target] }}
+              </p>
+            </div>
+
+            <label class="approach">
+              {{ programFields.approach.label }}
+              <PrimeInputNumber
+                :model-value="selectedProgram.approach"
+                :min="programFields.approach.min"
+                :max="programFields.approach.max"
+                :step="programFields.approach.step"
+                :min-fraction-digits="2"
+                :max-fraction-digits="3"
+                suffix=" m"
+                size="small"
+                show-buttons
+                fluid
+                @update:model-value="setProgramValue('approach', $event)"
+              />
+            </label>
+            <p class="hint">
+              Coordonnées dans le repère du robot (X devant, Z sur le côté, Y = hauteur de la surface).
+              Portée utile ≈ 1,3 m. Les points suivent le robot si tu le déplaces.
+            </p>
+          </section>
+
           <p v-if="selectedRig && selected.status !== 'Running'" class="hint">
             <i class="pi pi-info-circle" /> Passe la machine « En marche » pour voir son animation.
           </p>
@@ -347,13 +443,16 @@ const {
             <MachineConfigPanelComponent
               :key="`${selected.id}-${configPanelKey}`"
               :machine-id="selected.id"
+              :hidden-names="hiddenConfigNames"
               @changed="onConfigurationsChanged"
             />
             <p v-if="selectedRig" class="hint">
               {{
-                selectedRig.kind === 'robot-arm'
-                  ? 'Un paramètre « Vitesse » (%) règle la vitesse du robot.'
-                  : 'Un paramètre « Vitesse » (m/s, négatif = sens inverse) règle la bande.'
+                selectedRig.kind === 'conveyor'
+                  ? 'Un paramètre « Vitesse » (m/s, négatif = sens inverse) règle la bande.'
+                  : selectedRig.lamps
+                    ? 'La colonne lumineuse suit le statut. « Vitesse » (%) règle la cadence des animations.'
+                    : 'Un paramètre « Vitesse » (%) règle la vitesse du robot.'
               }}
             </p>
           </section>

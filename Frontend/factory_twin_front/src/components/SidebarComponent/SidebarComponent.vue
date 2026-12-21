@@ -10,85 +10,70 @@ const emit = defineEmits<{
   (e: 'logout'): void
 }>()
 
-const {
-  navItems,
-  toggleCollapsed,
-  handleLogout,
-  navigate,
-  isActive,
-  settingsItem
-} = useSidebar(props, emit)
+const { user, initials, roleLabel, navGroups, toggleCollapsed, handleLogout, navigate, isActive, settingsItem } =
+  useSidebar(props, emit)
 </script>
 
 <template>
-  <aside
-    class="sidebar"
-    :class="{ collapsed }"
-  >
-    <!-- Logo -->
-    <div class="sidebar-header">
-      <div class="logo">
-        <i class="pi pi-building" />
-      </div>
-
-      <span
-        v-if="!collapsed"
-        class="logo-text"
-      >
-        Factory Twin
+  <aside class="sidebar" :class="{ collapsed }">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">FT</span>
+      <span v-if="!collapsed" class="brand-text">
+        <strong>Factory Twin</strong>
+        <span>Jumeau numérique</span>
       </span>
-
-      <PrimeButton
-        class="collapse-button"
-        text
-        rounded
-        :icon="collapsed ? 'pi pi-angle-right' : 'pi pi-angle-left'"
-        @click="toggleCollapsed"
-      />
     </div>
 
-    <!-- Navigation -->
-    <nav class="sidebar-nav">
-      <PrimeButton
-        v-for="item in navItems"
-        :key="item.key"
-        text
-        class="nav-item"
-        :class="{ collapsed, active: isActive(item) }"
-        v-tooltip.right="collapsed ? item.label : ''"
-        @click="navigate(item)"
-      >
-        <i :class="item.icon" />
-        <span v-if="!collapsed">{{ item.label }}</span>
-      </PrimeButton>
+    <nav class="nav">
+      <div v-for="group in navGroups" :key="group.label" class="nav-group">
+        <span v-if="!collapsed" class="nav-label">{{ group.label }}</span>
+        <span v-else class="nav-rule" />
+        <button
+          v-for="item in group.items"
+          :key="item.key"
+          type="button"
+          class="nav-item"
+          :class="{ active: isActive(item) }"
+          v-tooltip.right="collapsed ? item.label : ''"
+          @click="navigate(item)"
+        >
+          <i :class="item.icon" />
+          <span v-if="!collapsed">{{ item.label }}</span>
+        </button>
+      </div>
     </nav>
 
-    <div class="sidebar-settings">
-        <PrimeButton
-          text
-          class="nav-item"
-          :class="{ collapsed, active: isActive(settingsItem) }"
-          v-tooltip.right="collapsed ? settingsItem.label : ''"
+    <div class="footer">
+      <div v-if="user" class="who" :title="user.email">
+        <span class="avatar">{{ initials }}</span>
+        <span v-if="!collapsed" class="who-text">
+          <strong>{{ user.firstName }} {{ user.lastName }}</strong>
+          <span>{{ roleLabel }}</span>
+        </span>
+      </div>
+      <div class="footer-actions">
+        <button
+          type="button"
+          class="icon-button"
+          :class="{ active: isActive(settingsItem) }"
+          :aria-label="settingsItem.label"
+          v-tooltip.top="settingsItem.label"
           @click="navigate(settingsItem)"
         >
           <i :class="settingsItem.icon" />
-          <span v-if="!collapsed">{{ settingsItem.label }}</span>
-        </PrimeButton>
+        </button>
+        <button type="button" class="icon-button" aria-label="Déconnexion" v-tooltip.top="'Déconnexion'" @click="handleLogout">
+          <i class="pi pi-sign-out" />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="collapsed ? 'Déplier le menu' : 'Replier le menu'"
+          @click="toggleCollapsed"
+        >
+          <i :class="collapsed ? 'pi pi-angle-double-right' : 'pi pi-angle-double-left'" />
+        </button>
       </div>
-
-    <!-- Logout -->
-    <div class="sidebar-footer">
-      <PrimeButton
-        text
-        severity="secondary"
-        class="nav-item logout-item"
-        :class="{ collapsed }"
-        v-tooltip.right="collapsed ? 'Déconnexion' : ''"
-        @click="handleLogout"
-      >
-        <i class="pi pi-sign-out" />
-        <span v-if="!collapsed">Déconnexion</span>
-      </PrimeButton>
     </div>
   </aside>
 </template>
